@@ -111,10 +111,10 @@ class WPGAN_GP(PGAN):
 
         total_loss = d_loss
         if self.acgan:
+            # Only real sounds teach the critic what a label means. With generated ones the two
+            # networks can agree on a wrong meaning, e.g. swap two pitches for every instrument.
             total_loss = total_loss + self.classification_penalty(
                 real_features_vector, feature_vectors, weight=10.0, backward=False)
-            total_loss = total_loss + self.classification_penalty(
-                fake_features_vector, feature_vectors, weight=5.0, backward=False)
 
         total_loss.backward()
         self.optimizer_D.step()
