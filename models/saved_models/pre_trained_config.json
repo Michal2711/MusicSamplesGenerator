@@ -188,5 +188,54 @@
         "WGAN-GP_parameters": {
             "lambda_gp": 10
         }
+    },
+    "NSynth-instrument-pitch": {
+        "pretrained_path": "./../models/saved_models/WPGAN/WPGAN-GP-nsynth",
+        "type_parameters": {
+            "get_type": "audio",
+            "init_resolution_size": [8, 4]
+        },
+        "basic_model_parameters": {
+            "latent_dim": 256,
+            "output_dim": 1,
+            "learning_rate": 0.4,
+            "loss": "WGAN",
+            "batch_size": 16,
+            "gpu": true,
+            "epsilon_D": 0.001,
+            "gen_output_dim": 1,
+            "negative_slope": 0.2,
+            "save_interval": 5,
+            "normalization": false,
+            "mini_batch_normalization": true
+        },
+        "PGAN_parameters": {
+            "depths": [256, 256, 128, 64, 32, 16],
+            "num_epochs": 900,
+            "num_epochs_per_resolution": [150, 300, 300, 450, 600, 750],
+            "fade_in_percentage": 0.5
+        },
+        "ACGAN_parameters": {
+            "acgan": true,
+            "feature_size": 71,
+            "features_keys_order": {
+                "instrument": {
+                    "order": 0,
+                    "values": ["bass", "brass", "flute", "guitar", "keyboard", "mallet", "organ", "reed", "string", "vocal"]
+                },
+                "pitch": {
+                    "order": 1,
+                    "values": [24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84]
+                }
+            }
+        },
+        "WGAN_parameters": {
+            "n_critic": 3,
+            "c": 0.01
+        },
+        "WGAN-GP_parameters": {
+            "lambda_gp": 10
+        },
+        "log_mel": true
     }
 }

@@ -157,7 +157,7 @@ class WPGAN(PGAN):
         real_images = real_images.to(self.device).float()
 
         if self.acgan:
-            self.feature_vectors = feature_vectors.to(self.device)
+            feature_vectors = feature_vectors.to(self.device).float()
 
         for _ in range(self.n_critic):
             d_loss = self.optimize_discriminator(

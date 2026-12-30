@@ -22,7 +22,8 @@ class ACGAN:
             self.feature_size.append(len(self.features_keys_order[att]["values"]))
             self.labels_order[att] = {index: label for label, index in
                                 enumerate(self.features_keys_order[att]["values"])}
-            self.att_loss.append('cross-entropy')    
+            # qualities can occur together, the other attributes have exactly one value
+            self.att_loss.append('bce' if att == 'qualities' else 'cross-entropy')
 
         self.label_weights = torch.tensor(
             [1.0 for x in range(sum(self.feature_size))])
@@ -75,37 +76,23 @@ class ACGAN:
                    attached to a tagging task
         """
         loss = 0
-        shift_input = 0
-        shift_target = 0
+        shift = 0
+        output_D = output_D.flatten(1)
+        target = target.flatten(1).float()
         self.label_weights = self.label_weights.to(output_D.device)
-        losses = []
 
         for i in range(self.n_features):
             C = self.feature_size[i]
             if self.key_order[i] not in self.skip_features_fake or not skip_features:
+                loc_input = output_D[:, shift:shift + C]
+                loc_target = target[:, shift:shift + C]
+                weight = self.label_weights[shift:shift + C]
 
-                loc_input = output_D[:, shift_input:(shift_input+C)]
-
-                if self.att_loss[i] == 'mse':
-                    loc_target = target[:, shift_target:shift_target + C]
-                    loc_input = torch.sigmoid(loc_input)
-                    loc_target = loc_target.reshape(loc_input.size())
-                    loc_loss = F.mse_loss(loc_input, loc_target)
-                    shift_target += C
-                elif self.att_loss[i] == 'bce':
-                    loc_target = target[:, shift_target:shift_target + C]
-                    loc_input = torch.sigmoid(loc_input)
-                    loc_input = loc_input.float()
-                    loc_target = loc_target.float()
-                    loc_loss = F.binary_cross_entropy(loc_input, loc_target)
-                    shift_target += C
+                if self.att_loss[i] == 'bce':
+                    loss += F.binary_cross_entropy_with_logits(loc_input, loc_target, weight=weight)
                 else:
-                    loc_target = target[:, shift_target]
-                    loc_loss = F.cross_entropy(loc_input, loc_target.long(), 
-                                          weight=self.label_weights[shift_input:(shift_input+C)])
-                    shift_target += 1
-                loss += loc_loss
-                losses.append((loc_loss, self.key_order[i]))
-            
-            shift_input += C
+                    # the target is one-hot, cross_entropy needs the index of the class
+                    loss += F.cross_entropy(loc_input, loc_target.argmax(dim=1), weight=weight)
+
+            shift += C
         return loss

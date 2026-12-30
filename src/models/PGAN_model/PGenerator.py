@@ -2,6 +2,13 @@ import torch.nn as nn
 import torch
 import torch.nn.functional as F
 
+class PixelNorm(nn.Module):
+    """Normalizes the feature vector of every pixel to unit length (ProGAN)."""
+
+    def forward(self, x):
+        return x * torch.rsqrt(torch.mean(x ** 2, dim=1, keepdim=True) + 1e-8)
+
+
 class PGenerator(nn.Module):
     def __init__(self, 
                  init_depth=256, 
@@ -48,14 +55,19 @@ class PGenerator(nn.Module):
             device = torch.device("cpu")    
         return device
 
-    def init_weights(self, m, init_type='normal'):
-        if isinstance(m, nn.ConvTranspose2d) or isinstance(m, nn.Conv2d):
-            if init_type == 'normal':
-                nn.init.normal_(m.weight.data, 0.0, 0.02)
-            elif init_type == 'zero':
-                nn.init.constant_(m.weight.data, 0)
-            m.bias.data.fill_(0.0)
+    def init_weights(self, m):
+        # The weights must not start at zero: with every layer of the first block
+        # zeroed, no gradient reaches them and the generator ignores its input.
+        if isinstance(m, nn.ConvTranspose2d):
+            # fan_out of a transposed convolution is in_channels * kernel area
+            nn.init.kaiming_normal_(m.weight, a=self.LReLU_negative_slope, mode='fan_out')
+            nn.init.zeros_(m.bias)
 
+    def activation(self):
+        layers = [nn.LeakyReLU(self.LReLU_negative_slope)]
+        if self.normalization:
+            layers.append(PixelNorm())
+        return layers
 
     def init_first_block(self):
         self.base_block = nn.ModuleList()
@@ -69,21 +81,21 @@ class PGenerator(nn.Module):
                     stride=1,
                     padding=0
                 ),
-                nn.LeakyReLU(negative_slope=self.LReLU_negative_slope),
+                *self.activation(),
                 nn.ConvTranspose2d(
                     in_channels=self.depths[0],
                     out_channels=self.depths[0],
                     kernel_size=self.kernel_size,
                     padding=self.padding
                 ),
-                nn.LeakyReLU(negative_slope=self.LReLU_negative_slope),
+                *self.activation(),
                 nn.ConvTranspose2d(
                     in_channels=self.depths[0],
                     out_channels=self.depths[0],
                     kernel_size=self.kernel_size,
                     padding=self.padding
                 ),
-                nn.LeakyReLU(negative_slope=self.LReLU_negative_slope),
+                *self.activation(),
             )
         )
 
@@ -97,7 +109,7 @@ class PGenerator(nn.Module):
             )
         )
 
-        self.base_block.apply(lambda m: self.init_weights(m, init_type='zero'))
+        self.base_block.apply(self.init_weights)
 
 
     def create_block(self, last_depth, new_depth):
@@ -109,14 +121,14 @@ class PGenerator(nn.Module):
                 kernel_size=self.kernel_size,
                 padding=self.padding
             ),
-            nn.LeakyReLU(negative_slope=self.LReLU_negative_slope),
+            *self.activation(),
             nn.ConvTranspose2d(
                 in_channels=new_depth,
                 out_channels=new_depth,
                 kernel_size=self.kernel_size,
                 padding=self.padding
             ),
-            nn.LeakyReLU(negative_slope=self.LReLU_negative_slope),
+            *self.activation(),
         ))
 
         block.append( # toRGB
@@ -129,7 +141,7 @@ class PGenerator(nn.Module):
             )
         )
 
-        block.apply(lambda m: self.init_weights(m, init_type='normal'))
+        block.apply(self.init_weights)
         return block
 
     def add_next_block(self, new_depth):
@@ -178,7 +190,8 @@ class PGenerator(nn.Module):
             block_out = block[0](upsampled)
 
             if block_number == len(self.blocks)-1:
-                old_RGB = self.blocks[block_number-1][1](upsampled)
+                previous = self.blocks[block_number-1] if block_number > 0 else self.base_block
+                old_RGB = previous[1](upsampled)
                 last_block_RGB = block[1](block_out)
 
         if self.alpha < 1:

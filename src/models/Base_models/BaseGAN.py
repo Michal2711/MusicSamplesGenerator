@@ -157,12 +157,19 @@ class BaseGAN():
             'optimizer_D_state_dict': self.optimizer_D.state_dict(),
             'epoch': epoch,
             'resolution': resolution,
+            'alpha': self.generator.alpha,
         }, checkpoint_path)
 
         print(f"Checkpoint saved: {checkpoint_path}")
 
     def load_checkpoint(self, checkpoint_path):
-        checkpoint = torch.load(checkpoint_path)
+        checkpoint = torch.load(checkpoint_path, map_location=self.device, weights_only=False)
+
+        # A checkpoint of a later stage has more blocks than a new network
+        while len(self.generator.blocks) < checkpoint['resolution']:
+            self.add_new_block(self.depths[len(self.generator.blocks) + 1])
+        if checkpoint['resolution'] > 0:
+            self.update_alpha(checkpoint.get('alpha', 1))
 
         self.generator.load_state_dict(checkpoint['generator_state_dict'])
         self.discriminator.load_state_dict(checkpoint['discriminator_state_dict'])
@@ -180,18 +187,18 @@ class BaseGAN():
         torch.save({
             'generator': self.generator,
             'discriminator': self.discriminator,
-            'optimizer_G_state_dict': self.get_optimizer_G().state_dict(),
-            'optimizer_D_state_dict': self.get_optimizer_D().state_dict(),
+            'optimizer_G_state_dict': self.optimizer_G.state_dict(),
+            'optimizer_D_state_dict': self.optimizer_D.state_dict(),
         }, model_path)
 
         print(f'Full model saved: {model_path}')
 
     def load_pretrained_model(self, model_path, load_optimizers):
 
-        saved_model = torch.load(model_path)
+        saved_model = torch.load(model_path, map_location=self.device, weights_only=False)
 
         self.generator = saved_model['generator'].to(self.device)
-        self.discriminator = saved_model['discriminator']
+        self.discriminator = saved_model['discriminator'].to(self.device)
         
         if load_optimizers:
             self.optimizer_G = self.get_optimizer_G()

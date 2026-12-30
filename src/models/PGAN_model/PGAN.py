@@ -105,6 +105,7 @@ class PGAN(BaseGAN):
             LReLU_negative_slope=self.negative_slope,
             normalization=self.normalization,
             input_depth=self.gen_output_dim,
+            mini_batch_normalization=self.mini_batch_normalization,
             feature_size=self.feature_size
         )
         return discriminator
@@ -201,6 +202,8 @@ class PGAN(BaseGAN):
             if torch.is_tensor(loss):
                 if backward:
                     loss.backward(retain_graph=True)
+            return loss
+        return 0.0
 
     def optimize_generator(self, b_size, fake_labels):
 
@@ -280,7 +283,7 @@ class PGAN(BaseGAN):
 
         for _, (data, feature_vectors) in enumerate(dataloader):
             resolution_size = self.generator.get_output_size()
-            real_images_low_res = F.interpolate(data, size=resolution_size, mode="nearest")
+            real_images_low_res = F.interpolate(data, size=resolution_size, mode="area")
 
             d_loss, g_loss, b_size= self.optimize_parameters(real_images=real_images_low_res, feature_vectors=feature_vectors, feature_vectors_fake=None)
 

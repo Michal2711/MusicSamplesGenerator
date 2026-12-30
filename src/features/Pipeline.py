@@ -3,6 +3,7 @@ import numpy as np
 import torch
 import math
 import json
+import os
 
 base_sr = 16000
 
@@ -124,7 +125,7 @@ class Pipeline():
             self.conditions = json.load(f)
 
     def get_conditions(self, audio_path):
-        audio_name_with_extension = audio_path.split('\\')[-1]
+        audio_name_with_extension = os.path.basename(audio_path)
         sample_name = audio_name_with_extension.split('.')[0]
         audio_condition = self.conditions[sample_name]
 
@@ -175,6 +176,7 @@ class Pipeline():
             new_tensor = torch.zeros(tensor.shape[0], 128)
             new_tensor[:, :tensor.shape[1]] = tensor
             return new_tensor
+        return tensor
 
     def depadding_columns(self, tensor):
         return tensor[:, :126]

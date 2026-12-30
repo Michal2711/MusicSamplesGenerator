@@ -9,7 +9,7 @@ def gradient_penalty(disc, real, fake, device='cpu'):
     b_size, c,h,w = real.shape
     eps = torch.rand((b_size, 1, 1, 1)).repeat(1, c,h,w).to(device)
 
-    interpolated_images = real * eps + fake * (1 - eps)
+    interpolated_images = (real * eps + fake.detach() * (1 - eps)).requires_grad_(True)
 
     mixed_scores, features_vector = disc(interpolated_images)
 
@@ -88,7 +88,8 @@ class WPGAN_GP(PGAN):
 
         self.optimizer_D.zero_grad()
 
-        fake_images = self.generator(noise)
+        with torch.no_grad(): # only the critic learns in this step
+            fake_images = self.generator(noise)
 
         if self.acgan:
             fake_output, fake_features_vector = self.discriminator(fake_images.detach(), get_features=True)
@@ -100,26 +101,22 @@ class WPGAN_GP(PGAN):
         real_output = real_output.view(-1)
         fake_output = fake_output.view(-1)
 
-        if self.acgan:
-            self.classification_penalty(disc_output=real_features_vector,
-                                        target=feature_vectors,
-                                        weight=10.0,
-                                        backward=True)
-            self.classification_penalty(disc_output=fake_features_vector,
-                                        target=feature_vectors,
-                                        weight=5.0,
-                                        backward=True)
-
         gp = gradient_penalty(self.discriminator, real_images, fake_images, device=self.device)
         d_loss = (
             -(torch.mean(real_output) - torch.mean(fake_output)) + self.lambda_gp*gp # original loss + lambda*gp
         )
 
         if self.epsilonD > 0:
-            eps = (real_output[0] ** 2).sum() * self.epsilonD
-            d_loss += eps 
+            d_loss = d_loss + self.epsilonD * torch.mean(real_output ** 2)
 
-        d_loss.backward(retain_graph=True)
+        total_loss = d_loss
+        if self.acgan:
+            total_loss = total_loss + self.classification_penalty(
+                real_features_vector, feature_vectors, weight=10.0, backward=False)
+            total_loss = total_loss + self.classification_penalty(
+                fake_features_vector, feature_vectors, weight=5.0, backward=False)
+
+        total_loss.backward()
         self.optimizer_D.step()
         
         # d_gradient_norm = self.compute_gradient_norm(self.discriminator.parameters())
@@ -147,19 +144,14 @@ class WPGAN_GP(PGAN):
 
         fake_output = fake_output.view(-1)
 
-        if self.acgan:
-            self.classification_penalty(fake_feature_vectors,
-                                        feature_vectors,
-                                        weight=10.0,
-                                        backward=True)
-            # self.classification_penalty(fake_output,
-            #                             feature_vectors,
-            #                             weight=5.0,
-            #                             backward=True)
-
         g_loss = -torch.mean(fake_output)
-        
-        g_loss.backward(retain_graph=True)
+
+        total_loss = g_loss
+        if self.acgan:
+            total_loss = total_loss + self.classification_penalty(
+                fake_feature_vectors, feature_vectors, weight=10.0, backward=False)
+
+        total_loss.backward()
         self.optimizer_G.step()
 
         # g_gradient_norm = self.compute_gradient_norm(self.generator.parameters())
@@ -173,7 +165,7 @@ class WPGAN_GP(PGAN):
         real_images = real_images.to(self.device).float()
 
         if self.acgan:
-            feature_vectors = feature_vectors.to(self.device)
+            feature_vectors = feature_vectors.to(self.device).float()
 
         for _ in range(self.n_critic):
             d_loss = self.optimize_discriminator(

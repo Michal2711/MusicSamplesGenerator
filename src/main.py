@@ -12,6 +12,7 @@ import sys
 sys.path.append('../src')
 from models.WGAN_model.WPGAN_GP import WPGAN_GP
 from models.WGAN_model.config import *
+from features.logmel import logmel_to_mel
 
 @st.cache_resource
 def load_model_configs():
@@ -48,7 +49,8 @@ def load_model(model_config):
     )
 
     pretrained_path = model_config['pretrained_path']
-    pretrained_Music_WPGAN.load_pretrained_model(pretrained_path, load_optimizers=True)
+    pretrained_Music_WPGAN.load_pretrained_model(pretrained_path, load_optimizers=False)
+    pretrained_Music_WPGAN.log_mel = model_config.get('log_mel', False)
     return pretrained_Music_WPGAN
 
 def create_feature_vector(selected_features, features_keys_order):
@@ -75,6 +77,8 @@ def generate_spectrogram_from_pretrained(pretrained_model, feature_vector):
         generated_spectrogram = pretrained_model.generator(z)
         spectrogram = generated_spectrogram.cpu().detach()
         spectrogram = spectrogram.squeeze()
+        if pretrained_model.log_mel:
+            spectrogram = torch.from_numpy(logmel_to_mel(spectrogram.numpy())).float()
 
         return spectrogram
     
@@ -171,7 +175,7 @@ def main():
                 selected_instrument = st.selectbox('Select Instrument', feature_info['values'])
                 selected_features[feature_name] = selected_instrument
 
-    if model.acgan and 'pitch' in selected_features and 'bright' in selected_qualities and 'dark' in selected_qualities:
+    if model.acgan and 'qualities' in selected_features and 'bright' in selected_qualities and 'dark' in selected_qualities:
         st.error("You cannot choose both 'bright' and 'dark'. Please select one.")
 
     if model.acgan and 'qualities' in selected_features and 'fast_decay' in selected_qualities and 'long_release' in selected_qualities:

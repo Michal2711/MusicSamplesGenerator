@@ -54,7 +54,7 @@ class PDiscriminator(nn.Module):
 
     def init_weights(self, m):
         if isinstance(m, nn.ConvTranspose2d) or isinstance(m, nn.Conv2d):
-            nn.init.normal_(m.weight.data, 0.0, 0.02)
+            nn.init.kaiming_normal_(m.weight, a=self.LReLU_negative_slope)
             m.bias.data.fill_(0.0)
 
     def init_last_block(self):
@@ -85,7 +85,7 @@ class PDiscriminator(nn.Module):
                 ),
                 nn.LeakyReLU(negative_slope=self.LReLU_negative_slope),
                 nn.Conv2d(
-                    in_channels=update_last_depth,
+                    in_channels=self.last_depth,
                     out_channels=self.last_depth,
                     kernel_size=self.kernel_size,
                     padding=self.padding
@@ -173,7 +173,7 @@ class PDiscriminator(nn.Module):
         self.alpha = new_alpha
 
     def downsampling(self, z, size):
-        return F.interpolate(z, size=size, mode='nearest')
+        return F.interpolate(z, size=size, mode='area')
 
     def reshape(self, z):
         if len(z.size()) == 4:
