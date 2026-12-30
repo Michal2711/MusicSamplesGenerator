@@ -210,9 +210,7 @@ def main() -> None:
 
     ema.alpha = gan.generator.alpha
     gan.generator = ema.eval()
-    torch.save({'generator': gan.generator, 'discriminator': gan.discriminator,
-                'optimizer_G_state_dict': gan.optimizer_G.state_dict(),
-                'optimizer_D_state_dict': gan.optimizer_D.state_dict()}, f'{args.out}/WPGAN-GP-nsynth')
+    torch.save({'generator': gan.generator, 'discriminator': gan.discriminator}, f'{args.out}/WPGAN-GP-nsynth.pt')
 
     os.makedirs(f'{args.out}/samples', exist_ok=True)
     if len(ema.blocks) == len(DEPTHS) - 1:

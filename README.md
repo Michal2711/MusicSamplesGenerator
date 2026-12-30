@@ -98,7 +98,7 @@ cd src
 python train_nsynth.py --hours 8 --out ../runs/nsynth
 ```
 
-The script downloads NSynth, trains the instrument and pitch conditioned WGAN-GP on log-mel spectrograms within the given time, and saves checkpoints (`--resume`), generated samples and `result.json`. `notebooks/kaggle-train-nsynth.ipynb` runs the same code on a free Kaggle GPU. To use the result in the Streamlit application, copy `WPGAN-GP-nsynth` to `models/saved_models/WPGAN/` and choose `NSynth-instrument-pitch`.
+The script downloads NSynth, trains the instrument and pitch conditioned WGAN-GP on log-mel spectrograms within the given time, and saves checkpoints (`--resume`), generated samples and `result.json`. `notebooks/kaggle-train-nsynth.ipynb` runs the same code on a free Kaggle GPU. To use the result in the Streamlit application, copy `WPGAN-GP-nsynth.pt` to `models/saved_models/WPGAN/` and choose `NSynth-instrument-pitch`.
 
 Example of config file:
 ------------

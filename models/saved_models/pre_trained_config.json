@@ -190,7 +190,7 @@
         }
     },
     "NSynth-instrument-pitch": {
-        "pretrained_path": "./../models/saved_models/WPGAN/WPGAN-GP-nsynth",
+        "pretrained_path": "./../models/saved_models/WPGAN/WPGAN-GP-nsynth.pt",
         "type_parameters": {
             "get_type": "audio",
             "init_resolution_size": [8, 4]
